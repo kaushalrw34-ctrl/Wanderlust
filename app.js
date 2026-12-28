@@ -22,14 +22,13 @@ const passport = require("passport");
 const LocalStrategy = require("passport-local");
 const User = require("./models/user.js");
 
-// Import Routes
 const listingRouter = require("./routes/listing.js");
 const reviewRouter = require("./routes/reviews.js");
 const userRouter = require("./routes/user.js");
 
-// MongoDB Connection
 const dburl = process.env.ATLASDB_URL;
 
+// Database connection
 async function main() {
     await mongoose.connect(dburl, {
         family: 4,
@@ -37,26 +36,26 @@ async function main() {
     });
 }
 
-// Basic Configuration
+// Basic configuration
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
 app.use(express.urlencoded({ extended: true }));
 app.use(methodOverride("_method"));
+
 app.engine("ejs", ejsMate);
 app.use(express.static(path.join(__dirname, "/public")));
 
-// Trust Render Proxy
 app.set("trust proxy", 1);
 
-// MongoDB Session Store
+// MongoDB session store
 const store = MongoStore.create({
     mongoUrl: dburl,
     collectionName: "sessions",
     ttl: 7 * 24 * 60 * 60
 });
 
-// Session Configuration
+// Session configuration
 const sessionOptions = {
     store,
     secret: process.env.SECRET,
@@ -73,7 +72,7 @@ const sessionOptions = {
 app.use(session(sessionOptions));
 app.use(flash());
 
-// Passport Configuration
+// Passport configuration
 app.use(passport.initialize());
 app.use(passport.session());
 
@@ -81,35 +80,50 @@ passport.use(new LocalStrategy(User.authenticate()));
 passport.serializeUser(User.serializeUser());
 passport.deserializeUser(User.deserializeUser());
 
-// ==========================================
-// TEMPORARY DEBUGGING CODE - REMOVE LATER
-// ==========================================
+// ========================================
+// TEMPORARY AUTHENTICATION DEBUGGING
+// ========================================
 
 app.use((req, res, next) => {
-    console.log("========== SESSION CHECK ==========");
-    console.log("Session ID:", req.sessionID);
+    console.log("\n========== AUTHENTICATION CHECK ==========");
+    console.log("Request:", req.method, req.originalUrl);
     console.log("Authenticated:", req.isAuthenticated());
     console.log(
         "Username:",
         req.user ? req.user.username : "Not logged in"
     );
-    console.log("===================================");
+    console.log("Session ID:", req.sessionID);
+    console.log("==========================================");
 
     next();
 });
 
-// ==========================================
-// COMMON EJS LOCALS AND FLASH MESSAGES
-// ==========================================
+// ========================================
+// COMMON EJS LOCALS
+// ========================================
 
 app.use((req, res, next) => {
     res.locals.currUser = req.user || null;
     res.locals.success = req.flash("success");
     res.locals.error = req.flash("error");
+
+    console.log("\n========== EJS LOCALS CHECK ==========");
+    console.log("currUser:", res.locals.currUser);
+    console.log(
+        "currUser username:",
+        res.locals.currUser
+            ? res.locals.currUser.username
+            : "NULL"
+    );
+    console.log("======================================");
+
     next();
 });
 
-// Demo User Route
+// ========================================
+// TEST ROUTES
+// ========================================
+
 app.get("/demouser", async (req, res) => {
     let fakeUser = new User({
         email: "student@gmail.com",
@@ -120,7 +134,6 @@ app.get("/demouser", async (req, res) => {
     res.send(registeredUser);
 });
 
-// Database Test Route
 app.get("/test-db", async (req, res) => {
     try {
         const result = await mongoose.connection.db.admin().ping();
@@ -131,23 +144,26 @@ app.get("/test-db", async (req, res) => {
     }
 });
 
-// Mount Routes
+// ========================================
+// APPLICATION ROUTES
+// ========================================
+
 app.use("/listings", listingRouter);
 app.use("/listings/:id/reviews", reviewRouter);
 app.use("/", userRouter);
 
-// 404 Error
+// 404 handler
 app.all("/{*splat}", (req, res, next) => {
     next(new ExpressError(404, "page not found"));
 });
 
-// Error Handling Middleware
+// Error handler
 app.use((err, req, res, next) => {
     let { statusCode = 500 } = err;
     res.status(statusCode).render("error.ejs", { err });
 });
 
-// Server
+// Start server
 main()
     .then(() => {
         console.log("connected to DB");
