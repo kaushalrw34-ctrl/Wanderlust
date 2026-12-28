@@ -46,27 +46,30 @@ app.use(methodOverride("_method"));
 app.engine("ejs", ejsMate);
 app.use(express.static(path.join(__dirname, "/public")));
 
-// Temporary session configuration for testing
+// Trust Render Proxy
+app.set("trust proxy", 1);
+
+// MongoDB Session Store
 const store = MongoStore.create({
     mongoUrl: dburl,
     collectionName: "sessions",
-    ttl: 7 * 24 * 60 * 60,
+    ttl: 7 * 24 * 60 * 60
 });
 
-app.set("trust proxy", 1);
-
+// Session Configuration
 const sessionOptions = {
     store,
     secret: process.env.SECRET,
     resave: false,
     saveUninitialized: false,
     cookie: {
-        expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
         maxAge: 7 * 24 * 60 * 60 * 1000,
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
-    },
+        sameSite: "lax"
+    }
 };
+
 app.use(session(sessionOptions));
 app.use(flash());
 
@@ -78,20 +81,33 @@ passport.use(new LocalStrategy(User.authenticate()));
 passport.serializeUser(User.serializeUser());
 passport.deserializeUser(User.deserializeUser());
 
-// Common EJS Locals and Flash Messages
+// ==========================================
+// TEMPORARY DEBUGGING CODE - REMOVE LATER
+// ==========================================
+
+app.use((req, res, next) => {
+    console.log("========== SESSION CHECK ==========");
+    console.log("Session ID:", req.sessionID);
+    console.log("Authenticated:", req.isAuthenticated());
+    console.log(
+        "Username:",
+        req.user ? req.user.username : "Not logged in"
+    );
+    console.log("===================================");
+
+    next();
+});
+
+// ==========================================
+// COMMON EJS LOCALS AND FLASH MESSAGES
+// ==========================================
+
 app.use((req, res, next) => {
     res.locals.currUser = req.user || null;
     res.locals.success = req.flash("success");
     res.locals.error = req.flash("error");
     next();
 });
-
-// Root Route
-/*
-app.get("/", (req, res) => {
-    res.send("Hi, I am root");
-});
-*/
 
 // Demo User Route
 app.get("/demouser", async (req, res) => {
@@ -104,6 +120,7 @@ app.get("/demouser", async (req, res) => {
     res.send(registeredUser);
 });
 
+// Database Test Route
 app.get("/test-db", async (req, res) => {
     try {
         const result = await mongoose.connection.db.admin().ping();
@@ -113,11 +130,6 @@ app.get("/test-db", async (req, res) => {
         res.status(500).send("MongoDB connection failed");
     }
 });
-
-
-
-
-
 
 // Mount Routes
 app.use("/listings", listingRouter);
@@ -147,12 +159,3 @@ main()
     .catch((err) => {
         console.log("Database connection failed:", err);
     });
-
-/*
-=========================================================
-OLD CODE - KEPT FOR REFERENCE
-=========================================================
-
-Your previous implementation remains below.
-No old commented code has been intentionally deleted.
-*/
